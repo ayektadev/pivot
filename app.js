@@ -24,6 +24,7 @@ const siblings = v => variants(deck).filter(x => x.caseId === v.caseId && x.key 
 const allDecks = () => [...SECTIONS.dx.decks.map(d => ({ ...d, sec: 'dx' })), ...SECTIONS.rx.decks.map(d => ({ ...d, sec: 'rx' }))];
 
 let sec = store.get('tab', 'dx'); if (!SECTIONS[sec]) sec = 'dx';
+let paused = false;
 let deck = null, game = [], i = 0, res = [], left = T, tick = null, done = false;
 
 // ---------- stats ----------
@@ -56,7 +57,9 @@ function renderHome() {
   const all = sumOf([...dxIds, ...rxIds]);
   $('stats').innerHTML = [['Overall', all], ['Dx pivot', sumOf(dxIds)], ['Rx pivot', sumOf(rxIds)]]
     .map(([n, s]) => '<div class="stat"><b>' + fmt(s) + '</b><span>' + n + (s.t ? ' · ' + s.t + ' rounds' : '') + '</span></div>').join('');
-  for (const k of ['dx', 'rx']) $('tab-' + k).setAttribute('aria-selected', String(k === sec));
+  for (const k of ['dx', 'rx', 'mp']) $('tab-' + k).setAttribute('aria-selected', String(k === sec));
+  const mp = sec === 'mp'; $('multi').classList.toggle('hidden', !mp); $('decks').classList.toggle('hidden', mp); $('intro').classList.toggle('hidden', mp);
+  if (mp) return;
   $('intro').textContent = SECTIONS[sec].intro;
   const s = stats();
   $('decks').innerHTML = SECTIONS[sec].decks.map(d => {
@@ -68,7 +71,21 @@ function renderHome() {
   }).join('');
 }
 function show(id) { for (const s of ['start', 'play', 'end']) $(s).classList.toggle('hidden', s !== id); window.scrollTo(0, 0); }
-function goHome() { clearInterval(tick); renderHome(); show('start'); }
+function goHome() { clearInterval(tick); paused = false; renderHome(); show('start'); }
+const playing = () => !$('play').classList.contains('hidden') && !done;
+function startTick() { clearInterval(tick); tick = setInterval(() => { left--; clock(); if (left <= 0) pick(null); }, 1000); }
+function setPause(p) {
+  if (!playing() || paused === p) return;
+  paused = p; $('cover').classList.toggle('hidden', !p); $('stem').style.visibility = p ? 'hidden' : '';
+  $('pause').setAttribute('aria-label', p ? 'Resume' : 'Pause');
+  if (p) { clearInterval(tick); $('resume').focus(); } else startTick();
+}
+function askLeave() {
+  if ($('play').classList.contains('hidden')) return;
+  if (done) { goHome(); return; }
+  clearInterval(tick); $('leave').classList.remove('hidden'); $('cover').classList.add('hidden'); $('stem').style.visibility = 'hidden'; $('stay').focus();
+}
+function stay() { $('leave').classList.add('hidden'); paused = false; setPause(true); }
 
 // ---------- play ----------
 function startDeck(d) { deck = d; game = draw(d); i = 0; res = []; $('fromLbl').textContent = SECTIONS[d.sec].label; show('play'); round(); }
@@ -96,8 +113,8 @@ function round() {
   $('from').textContent = r.from; $('to').textContent = r.to;
   $('stem').innerHTML = stemHTML(r, null, true);
   $('verdict').classList.add('hidden'); $('next').classList.add('hidden'); $('hint').classList.remove('hidden');
-  dots(); clock(); clearInterval(tick);
-  tick = setInterval(() => { left--; clock(); if (left <= 0) pick(null); }, 1000);
+  paused = false; $('cover').classList.add('hidden'); $('leave').classList.add('hidden'); $('stem').style.visibility = '';
+  dots(); clock(); startTick();
 }
 function pick(btn) {
   if (done) return; done = true; clearInterval(tick);
@@ -136,8 +153,20 @@ function end() {
 // ---------- events ----------
 $('home').addEventListener('click', goHome);
 $('back').addEventListener('click', goHome);
-for (const k of ['dx', 'rx']) $('tab-' + k).addEventListener('click', () => { sec = k; store.set('tab', k); renderHome(); });
+for (const k of ['dx', 'rx', 'mp']) $('tab-' + k).addEventListener('click', () => { sec = k; store.set('tab', k); renderHome(); });
 $('decks').addEventListener('click', e => { const b = e.target.closest('.deck'); if (!b) return; const d = allDecks().find(x => x.id === b.dataset.id); if (d) startDeck(d); });
+$('pause').addEventListener('click', () => setPause(!paused));
+$('resume').addEventListener('click', () => setPause(false));
+$('quit').addEventListener('click', askLeave);
+$('stay').addEventListener('click', stay);
+$('leaveYes').addEventListener('click', goHome);
+document.addEventListener('visibilitychange', () => { if (document.hidden) setPause(true); });
+document.addEventListener('keydown', e => {
+  const t = e.target && e.target.closest ? e.target : document.body;
+  if ($('play').classList.contains('hidden') || t.closest('input,textarea')) return;
+  if ((e.key === 'p' || e.key === 'P' || e.key === ' ') && $('leave').classList.contains('hidden')) { if (e.key === ' ' && t.closest('button')) return; e.preventDefault(); setPause(!paused); }
+  else if (e.key === 'Backspace' || e.key === 'Escape') { e.preventDefault(); if (!$('leave').classList.contains('hidden')) stay(); else askLeave(); }
+});
 $('stem').addEventListener('click', e => { const b = e.target.closest('.clue'); if (b) pick(b); });
 $('next').addEventListener('click', () => { if (i < game.length - 1) { i++; round(); } else end(); });
 $('again').addEventListener('click', () => startDeck(deck));

@@ -48,7 +48,11 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--lime);outline-offse
 .stat{display:flex;flex-direction:column;gap:6px}
 .stat b{font-family:'Press Start 2P',monospace;font-weight:400;font-size:clamp(14px,4.4vw,18px)}
 .stat span{font-size:14px;color:var(--mut)}
-.tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#tab-mp{border-style:dashed;color:var(--mut)}#tab-mp[aria-selected=true]{background:var(--panel);border-color:var(--mut);color:var(--ink)}
+.soon{display:flex;flex-direction:column;gap:12px}
+.soon input{font:inherit;font-size:16px;min-height:48px;padding:0 12px;border-radius:4px;border:2px dashed var(--line);background:var(--deep);color:var(--mut);letter-spacing:.2em;text-transform:uppercase}
+.soon .btn{opacity:.55;cursor:not-allowed}
 .tab{min-height:48px;border:2px solid var(--line);border-radius:4px;background:transparent;font-size:11px}
 .tab[aria-selected=true]{background:var(--lime);border-color:var(--lime);color:#2A2340}
 .intro{margin:0;color:var(--mut)}
@@ -65,6 +69,14 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--lime);outline-offse
 <div class="tabs" role="tablist">
 <button class="tab px" role="tab" id="tab-dx" aria-selected="true">DX PIVOT</button>
 <button class="tab px" role="tab" id="tab-rx" aria-selected="false">RX PIVOT</button>
+<button class="tab px" role="tab" id="tab-mp" aria-selected="false">MULTI</button>
+</div>
+<div class="bezel soon hidden" id="multi">
+<h2 class="px" style="margin:0;font-size:13px;line-height:1.6">PIVOT DUO · COMING SOON</h2>
+<p style="margin:0;color:var(--mut)">Play the same rapid-fire 7 with friends: one person starts a room, everyone joins with its code, and the fastest correct flips win.</p>
+<label for="code" class="tag">Room code</label>
+<input id="code" placeholder="ABCD" maxlength="4" disabled>
+<button class="btn px" disabled>JOIN ROOM</button>
 </div>
 <p class="intro" id="intro"></p>
 <div class="decks" id="decks"></div>
@@ -92,16 +104,32 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--lime);outline-offse
 .verdict h2{margin:0;font-size:13px;line-height:1.5}
 .verdict p{margin:0}.verdict .why{color:var(--mut);font-size:16px}
 .flip{color:var(--lime)}
+.icon{width:44px;height:44px;flex:none;display:flex;align-items:center;justify-content:center;border:2px solid var(--line);border-radius:4px;background:transparent;color:var(--ink)}
+.hud .dots{flex:1;justify-content:center}
+.stage{position:relative;min-height:220px}
+.cover{position:absolute;inset:0;background:var(--deep);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:16px;text-align:center;border-radius:2px}
+.cover b{font-size:14px}.cover span{color:var(--mut);font-size:15px}
+.keys{font-size:14px;color:var(--mut);margin:0}
 </style>
 <section id="play" class="hidden" style="display:flex;flex-direction:column;gap:14px">
-<div class="hud"><div class="dots" id="dots"></div><span class="clock px" id="clock">0:30</span></div>
+<div class="hud">
+<button class="icon" id="quit" aria-label="Back to decks"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="square"><path d="M11 3L5 9l6 6"/></svg></button>
+<div class="dots" id="dots"></div>
+<span class="clock px" id="clock">0:30</span>
+<button class="icon" id="pause" aria-label="Pause"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><rect x="3" y="2" width="3.5" height="12"/><rect x="9.5" y="2" width="3.5" height="12"/></svg></button>
+</div>
 <div class="bar"><i id="bar"></i></div>
 <div class="dx">
 <div><small id="fromLbl">This patient has</small><b id="from" style="color:var(--lime)"></b></div>
 <div><small>Flip it to</small><b id="to" style="color:var(--coral)"></b></div>
 </div>
-<div class="bezel"><p class="stem" id="stem"></p></div>
+<div class="bezel stage"><p class="stem" id="stem"></p>
+<div class="cover hidden" id="cover"><b class="px">PAUSED</b><span>The case is hidden while paused.</span><button class="btn px" id="resume">RESUME</button></div>
+<div class="cover hidden" id="leave" role="dialog" aria-labelledby="leaveT"><b class="px" id="leaveT">LEAVE GAME?</b><span>Rounds you've already answered still count toward your percent.</span>
+<div class="row" style="width:100%"><button class="btn ghost px" id="stay">KEEP PLAYING</button><button class="btn px" id="leaveYes">LEAVE</button></div></div>
+</div>
 <p class="tag" id="hint" style="margin:0">Tap the one clue you'd change.</p>
+<p class="keys" id="keys">Keyboard: P or Space to pause, Backspace or Esc to leave.</p>
 <div class="verdict hidden" id="verdict" aria-live="polite">
 <h2 class="px" id="vTitle"></h2>
 <p id="vFlip"></p>
